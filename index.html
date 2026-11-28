@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEF_CHT</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    height: 100vh;
+    display: flex;
+    background: #f5f6f8;
+    color: #1f2329;
+  }
+
+  /* 左侧选项栏 */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: #1e2430;
+    color: #c9d1d9;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 12px;
+  }
+  .sidebar .logo {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #fff;
+    padding: 8px 12px 24px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+    user-select: none;
+  }
+  .nav-item:hover { background: #2b3444; color: #fff; }
+  .nav-item.active {
+    background: #3b82f6;
+    color: #fff;
+    font-weight: 600;
+  }
+  .nav-item .icon { font-size: 16px; }
+
+  /* 右侧内容区 */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .topbar {
+    height: 60px;
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    align-items: center;
+    padding: 0 28px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .content {
+    flex: 1;
+    padding: 28px;
+    overflow-y: auto;
+  }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 28px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  .card h1 {
+    font-size: 22px;
+    margin-bottom: 12px;
+  }
+  .card p {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #5b6472;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 左侧选项栏 -->
+  <aside class="sidebar">
+    <div class="logo">DEF_CHT</div>
+    <div class="nav-item active" data-page="home">
+      <span class="icon">🏠</span>
+      <span>主页</span>
+    </div>
+  </aside>
+
+  <!-- 右侧内容区 -->
+  <main class="main">
+    <div class="topbar" id="topbar">主页</div>
+    <div class="content">
+      <div class="card">
+        <h1>欢迎来到 DEF_CHT</h1>
+        <p>这是 DEF_CHT 的主页。左侧选项栏当前仅提供「主页」入口，后续可在此扩展更多功能模块。</p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // 导航点击逻辑（当前仅主页，保留扩展结构）
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+        document.getElementById('topbar').textContent = item.textContent.trim();
+      });
+    });
+  </script>
+
+</body>
+</html>
