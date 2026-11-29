@@ -49,6 +49,7 @@
     font-weight: 600;
   }
   .nav-item .icon { font-size: 16px; }
+  .nav-item .label { flex: 1; }
 
   /* 右侧内容区 */
   .main {
@@ -87,6 +88,96 @@
     line-height: 1.8;
     color: #5b6472;
   }
+  .page[hidden] { display: none; }
+
+  /* 文件页 */
+  .files-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 10px;
+  }
+  .files-head h1 { margin-bottom: 0; }
+  .btn {
+    border: 1px solid #d7dbe2;
+    background: #fff;
+    color: #1f2329;
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background .2s, border-color .2s;
+  }
+  .btn:hover { background: #f0f2f5; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .files-desc {
+    font-size: 13px;
+    color: #5b6472;
+    line-height: 1.8;
+    margin-bottom: 16px;
+  }
+  .files-desc code {
+    background: #f0f2f5;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #2b3444;
+  }
+
+  .file-list { border-top: 1px solid #eef0f3; padding-top: 10px; }
+  .tree, .tree ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .tree ul {
+    margin-left: 16px;
+    border-left: 1px dashed #e2e6ec;
+    padding-left: 8px;
+  }
+  .tree li { line-height: 1.5; }
+  .tree summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #1f2329;
+    list-style: none;
+    user-select: none;
+  }
+  .tree summary::-webkit-details-marker { display: none; }
+  .tree summary:hover { background: #f4f6f9; }
+  .tree summary::before {
+    content: '\25B8';
+    color: #9aa3b0;
+    font-size: 11px;
+    width: 10px;
+    transition: transform .15s;
+  }
+  .tree details[open] > summary::before { transform: rotate(90deg); }
+  .tree .nm { font-weight: 600; }
+  .tree .cnt { font-size: 12px; color: #9aa3b0; margin-left: 2px; }
+  .tree .file a {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    margin-left: 26px;
+    border-radius: 6px;
+    font-size: 14px;
+    color: #2b3444;
+    text-decoration: none;
+    word-break: break-all;
+  }
+  .tree .file a:hover { background: #f4f6f9; color: #2563eb; text-decoration: underline; }
+  .ico { font-size: 14px; flex-shrink: 0; }
+  .state { padding: 24px 8px; color: #8b94a1; font-size: 14px; }
+  .state.error { color: #d93025; }
+  .warn { margin-top: 10px; font-size: 12px; color: #b45309; }
 </style>
 </head>
 <body>
@@ -94,9 +185,13 @@
   <!-- 左侧选项栏 -->
   <aside class="sidebar">
     <div class="logo">DEF_CHT</div>
-    <div class="nav-item active" data-page="home">
+    <div class="nav-item active" data-page="home" data-title="主页">
       <span class="icon">🏠</span>
-      <span>主页</span>
+      <span class="label">主页</span>
+    </div>
+    <div class="nav-item" data-page="files" data-title="文件">
+      <span class="icon">📁</span>
+      <span class="label">文件</span>
     </div>
   </aside>
 
@@ -104,22 +199,226 @@
   <main class="main">
     <div class="topbar" id="topbar">主页</div>
     <div class="content">
-      <div class="card">
-        <h1>欢迎来到 DEF_CHT</h1>
-        <p>这是 DEF_CHT 的主页。左侧选项栏当前仅提供「主页」入口，后续可在此扩展更多功能模块。</p>
-      </div>
+
+      <section class="page" id="page-home">
+        <div class="card">
+          <h1>欢迎来到 DEF_CHT</h1>
+          <p>这是 DEF_CHT 的主页。左侧选项栏提供「主页」与「文件」入口，文件页的内容会根据 files 目录自动生成。</p>
+        </div>
+      </section>
+
+      <section class="page" id="page-files" hidden>
+        <div class="card">
+          <div class="files-head">
+            <h1>文件</h1>
+            <button class="btn" id="refreshBtn" type="button">刷新</button>
+          </div>
+          <p class="files-desc">
+            内容实时读取自 <code id="folderPath">files/</code> 目录，新增或删除文件后点「刷新」即可，无需改动本页面。
+          </p>
+          <div class="file-list" id="fileList">
+            <div class="state">加载中…</div>
+          </div>
+        </div>
+      </section>
+
     </div>
   </main>
 
   <script>
-    // 导航点击逻辑（当前仅主页，保留扩展结构）
-    document.querySelectorAll('.nav-item').forEach(item => {
-      item.addEventListener('click', () => {
-        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-        item.classList.add('active');
-        document.getElementById('topbar').textContent = item.textContent.trim();
+    /* ===== 可配置项：换仓库 / 换目录 / 换域名时只改这里 ===== */
+    var CFG = {
+      owner:    'Cai-HaoTeng',            // GitHub 用户名
+      repo:     'defcht',                 // 仓库名
+      branch:   'main',                   // 分支
+      folder:   'files',                  // 要列出的目录（相对仓库根目录）
+      siteBase: 'https://defcht.p8.ink'   // 文件下载链接前缀（站点域名）
+    };
+    /* ==================================================== */
+
+    var GH_API = 'https://api.github.com/repos/' + CFG.owner + '/' + CFG.repo +
+                 '/git/trees/' + CFG.branch + '?recursive=1';
+
+    var fileListEl = document.getElementById('fileList');
+    var refreshBtn = document.getElementById('refreshBtn');
+    var loaded = false;   // 已成功加载过就不再自动重复请求
+
+    /* ---------- 目录树：由（相对 files/ 的）文件路径列表构建 ---------- */
+    function buildTree(paths) {
+      var root = { name: '', dirs: Object.create(null), files: [] };
+      paths.forEach(function (p) {
+        var parts = p.split('/');
+        var node = root;
+        for (var i = 0; i < parts.length - 1; i++) {
+          var seg = parts[i];
+          if (!node.dirs[seg]) {
+            node.dirs[seg] = { name: seg, dirs: Object.create(null), files: [] };
+          }
+          node = node.dirs[seg];
+        }
+        node.files.push(parts[parts.length - 1]);
+      });
+      return root;
+    }
+
+    function countFiles(node) {
+      var n = node.files.length;
+      Object.keys(node.dirs).forEach(function (k) { n += countFiles(node.dirs[k]); });
+      return n;
+    }
+
+    function sortNames(arr) {
+      return arr.slice().sort(function (a, b) { return a.localeCompare(b, 'zh'); });
+    }
+
+    /* 递归渲染目录树：返回一个 <ul> */
+    function renderTree(node, repoDirPath) {
+      var ul = document.createElement('ul');
+      ul.className = 'tree';
+
+      sortNames(Object.keys(node.dirs)).forEach(function (dirName) {
+        var child = node.dirs[dirName];
+        var childPath = repoDirPath + '/' + dirName;
+
+        var li = document.createElement('li');
+        li.className = 'dir';
+
+        var det = document.createElement('details');
+        det.open = true;                       // 默认展开，内容直接列出
+
+        var sum = document.createElement('summary');
+        var ico = document.createElement('span');
+        ico.className = 'ico'; ico.textContent = '📁';
+        var nm  = document.createElement('span');
+        nm.className = 'nm';    nm.textContent = dirName;
+        var cnt = document.createElement('span');
+        cnt.className = 'cnt';  cnt.textContent = '(' + countFiles(child) + ')';
+        sum.appendChild(ico); sum.appendChild(nm); sum.appendChild(cnt);
+
+        det.appendChild(sum);
+        det.appendChild(renderTree(child, childPath));
+        li.appendChild(det);
+        ul.appendChild(li);
+      });
+
+      sortNames(node.files).forEach(function (fileName) {
+        var li = document.createElement('li');
+        li.className = 'file';
+
+        var a = document.createElement('a');
+        a.href = CFG.siteBase + '/' +
+                 (repoDirPath + '/' + fileName)
+                   .split('/').map(encodeURIComponent).join('/');
+        a.target = '_blank';
+        a.rel = 'noopener';
+
+        var ico = document.createElement('span');
+        ico.className = 'ico'; ico.textContent = '📄';
+        var nm  = document.createElement('span');
+        nm.textContent = fileName;
+
+        a.appendChild(ico); a.appendChild(nm);
+        li.appendChild(a);
+        ul.appendChild(li);
+      });
+
+      return ul;
+    }
+
+    /* ---------- 数据源 1：本机预览时用 server.py 提供的 /api/files ---------- */
+    function isLocalHost() {
+      return /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/i.test(location.hostname);
+    }
+    function flattenLocal(items, prefix) {
+      var out = [];
+      (items || []).forEach(function (it) {
+        var p = prefix ? prefix + '/' + it.name : it.name;
+        if (it.type === 'folder') { out = out.concat(flattenLocal(it.children, p)); }
+        else { out.push(p); }
+      });
+      return out;
+    }
+
+    /* ---------- 数据源 2：GitHub 仓库文件树（线上使用） ---------- */
+    function pathsFromGithub(data) {
+      var prefix = CFG.folder + '/';
+      return (data.tree || [])
+        .filter(function (t) { return t.type === 'blob' && t.path.indexOf(prefix) === 0; })
+        .map(function (t) { return t.path.slice(prefix.length); })
+        .filter(function (p) { return p.length > 0; });
+    }
+
+    function renderPaths(paths, truncated) {
+      fileListEl.innerHTML = '';
+      if (paths.length === 0) {
+        var empty = document.createElement('div');
+        empty.className = 'state';
+        empty.textContent = '目录「' + CFG.folder + '/」暂时为空，或还没有创建。把文件放进该目录后点「刷新」即可。';
+        fileListEl.appendChild(empty);
+        return;
+      }
+      fileListEl.appendChild(renderTree(buildTree(paths), CFG.folder));
+      if (truncated) {
+        var w = document.createElement('div');
+        w.className = 'warn';
+        w.textContent = '提示：仓库文件过多，列表可能不完整。';
+        fileListEl.appendChild(w);
+      }
+    }
+
+    function loadFiles(force) {
+      if (loaded && !force) return;
+      fileListEl.innerHTML = '<div class="state">加载中…</div>';
+      refreshBtn.disabled = true;
+
+      var jobs = [];
+      if (isLocalHost()) {
+        jobs.push(function () {
+          return fetch('/api/files', { cache: 'no-store' })
+            .then(function (r) { if (!r.ok) throw new Error('no local api'); return r.json(); })
+            .then(function (j) { return { paths: flattenLocal(j, ''), truncated: false }; });
+        });
+      }
+      jobs.push(function () {
+        return fetch(GH_API)
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (j) { return { paths: pathsFromGithub(j), truncated: !!j.truncated }; });
+      });
+
+      function tryNext(i, lastErr) {
+        if (i >= jobs.length) return Promise.reject(lastErr);
+        return jobs[i]().catch(function (e) { return tryNext(i + 1, e); });
+      }
+
+      tryNext(0)
+        .then(function (res) { renderPaths(res.paths, res.truncated); loaded = true; })
+        .catch(function (err) {
+          fileListEl.innerHTML = '';
+          var d = document.createElement('div');
+          d.className = 'state error';
+          d.textContent = '读取文件列表失败：' + (err && err.message ? err.message : err) + '。请稍后点「刷新」重试。';
+          fileListEl.appendChild(d);
+        })
+        .then(function () { refreshBtn.disabled = false; });
+    }
+
+    /* ---------- 左侧导航切换 ---------- */
+    var navItems = document.querySelectorAll('.nav-item');
+    navItems.forEach(function (item) {
+      item.addEventListener('click', function () {
+        navItems.forEach(function (i) { i.classList.toggle('active', i === item); });
+        document.getElementById('topbar').textContent = item.dataset.title;
+
+        var page = item.dataset.page;
+        document.querySelectorAll('.page').forEach(function (p) {
+          p.hidden = (p.id !== 'page-' + page);
+        });
+        if (page === 'files') loadFiles(false);
       });
     });
+
+    refreshBtn.addEventListener('click', function () { loadFiles(true); });
+    document.getElementById('folderPath').textContent = CFG.folder + '/';
   </script>
 
 </body>
